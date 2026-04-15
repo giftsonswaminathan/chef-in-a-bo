@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chef In A Box</title>
+    <script>
+      (function() {
+        // Guard against libraries trying to redefine window.fetch, which is read-only in this environment
+        const originalDefineProperty = Object.defineProperty;
+        Object.defineProperty = function(obj, prop, descriptor) {
+          if (prop === 'fetch' && (obj === window || obj === globalThis || obj === self)) {
+            console.warn('Prevented redefinition of fetch via defineProperty');
+            return obj;
+          }
+          try {
+            return originalDefineProperty.apply(this, arguments);
+          } catch (e) {
+            if (prop === 'fetch') {
+              console.error('Caught error during fetch defineProperty:', e);
+              return obj;
+            }
+            throw e;
+          }
+        };
+
+        const originalDefineProperties = Object.defineProperties;
+        Object.defineProperties = function(obj, props) {
+          if (obj === window || obj === globalThis || obj === self) {
+            if (props && 'fetch' in props) {
+              console.warn('Prevented redefinition of fetch via defineProperties');
+              const { fetch, ...remainingProps } = props;
+              return originalDefineProperties.apply(this, [obj, remainingProps]);
+            }
+          }
+          return originalDefineProperties.apply(this, arguments);
+        };
+
+        const originalAssign = Object.assign;
+        Object.assign = function(target, ...sources) {
+          if (target === window || target === globalThis || target === self) {
+            const sanitizedSources = sources.map(source => {
+              if (source && typeof source === 'object' && 'fetch' in source) {
+                console.warn('Prevented fetch redefinition via Object.assign');
+                const { fetch, ...rest } = source;
+                return rest;
+              }
+              return source;
+            });
+            return originalAssign.apply(this, [target, ...sanitizedSources]);
+          }
+          return originalAssign.apply(this, [target, ...sources]);
+        };
+
+        // Try to add a dummy setter to prevent "only a getter" errors if someone does window.fetch = ...
+        try {
+          const descriptor = Object.getOwnPropertyDescriptor(window, 'fetch');
+          if (descriptor && descriptor.configurable) {
+            const originalFetch = window.fetch;
+            originalDefineProperty(window, 'fetch', {
+              get: function() { return originalFetch; },
+              set: function(v) { console.warn('Ignored direct assignment to window.fetch'); },
+              configurable: true,
+              enumerable: descriptor.enumerable
+            });
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
